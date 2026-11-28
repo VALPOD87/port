@@ -54,6 +54,8 @@ input{min-height:48px;padding:0 14px;border-radius:14px;border:1px solid var(--l
 .call-row .act{display:flex;gap:6px;grid-row:span 2}
 /* call */
 #call{height:100%;display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:14px;padding:14px}
+#call.wide{grid-template-columns:minmax(0,1fr)}
+#call.wide .side{display:none}
 .stage{position:relative;border-radius:22px;overflow:hidden;background:#000;border:1px solid var(--line)}
 #remote{width:100%;height:100%;object-fit:contain;background:#000}
 #ink{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;touch-action:none}
@@ -90,6 +92,7 @@ input{min-height:48px;padding:0 14px;border-radius:14px;border:1px solid var(--l
 @media(max-width:860px){
  .card{grid-template-columns:1fr}
  #call{height:auto;min-height:100%;grid-template-columns:1fr;grid-template-rows:62vh 60vh}
+ #call.wide{height:100%;grid-template-rows:1fr}
 }
 #toast{position:fixed;left:50%;top:18px;transform:translateX(-50%);padding:10px 16px;border-radius:12px;background:#111c;border:1px solid var(--line);font-size:14px;z-index:9;max-width:90vw}
 </style>
@@ -142,14 +145,16 @@ input{min-height:48px;padding:0 14px;border-radius:14px;border:1px solid var(--l
    <button class="btn" id="bScr" title="Показать экран">🖥<span class="l"> Экран</span></button>
    <button class="btn" id="bPip" title="Мини-окно поверх всех окон">🪟<span class="l"> Мини-окно</span></button>
    <button class="btn hidden" id="bDraw" title="Рисовать на экране">✏️<span class="l"> Рисовать</span></button>
+   <button class="btn" id="bSide" title="Показать или скрыть чат и расшифровку">💬<span class="l"> Панель</span></button>
    <button class="btn" id="bTr" title="Расшифровка"><span class="dot" id="trDot"></span><span class="l"> Расшифровка</span></button>
    <button class="btn end" id="bEnd">Завершить</button>
   </div>
  </div>
  <aside class="side">
   <div class="tabs">
-   <button class="btn on" id="tT">Расшифровка</button>
-   <button class="btn" id="tC">Чат</button>
+   <button class="btn on" id="tC">Чат</button>
+   <button class="btn" id="tT">Расшифровка</button>
+   <button class="btn" id="tHide" title="Скрыть панель — собеседник на весь экран" style="flex:0 0 auto;padding:0 12px">⇥</button>
   </div>
   <div class="feed" id="feed"></div>
   <div>
@@ -173,7 +178,7 @@ const room=qs.get('room');
 let isHost=!room;
 const ICE={iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'},{urls:'stun:global.stun.twilio.com:3478'}]};
 let peer,conn,mcall,stream,camTrack,screenTrack,rec,recOn=false,wantRec=true,micOn=true,camOn=true;
-let myName='',theirName='Собеседник',t0=null,tab='tr',callId=null,present=false,remoteStream=null;
+let myName='',theirName='Собеседник',t0=null,tab='chat',callId=null,present=false,remoteStream=null;
 let remoteShare=false,drawMode=false,penColor='#22d3ee',strokes=[];
 let pipWin=null,pip=null;
 let mrec=null,mdst=null,aChunks=[],audioBlob=null;
@@ -421,7 +426,7 @@ function add(item){
  log.push(item);log.sort((a,b)=>a.ts-b.ts);
  save();
  if((tab==='tr'&&item.kind==='tr')||(tab==='chat'&&item.kind==='chat'))render();
- else if(item.kind==='chat'&&!item.mine)toast('💬 '+item.who+': '+item.text);
+ if(item.kind==='chat'&&!item.mine&&(tab!=='chat'||wide))toast('💬 '+item.who+': '+item.text);
 }
 function lineHTML(x){return '<div class="ln'+(x.mine?'':' them')+'"><time>'+hms(x.ts-(t0||x.ts))+'</time><b>'+esc(x.who)+':</b> '+esc(x.text)+'</div>'}
 function render(){
@@ -433,7 +438,14 @@ const scroll=()=>{const f=$('feed');f.scrollTop=f.scrollHeight};
 function save(){try{localStorage.setItem('vp_last_call',JSON.stringify({t0,me:myName,them:theirName,log}))}catch(e){}}
 
 $('tT').onclick=()=>{tab='tr';$('tT').classList.add('on');$('tC').classList.remove('on');$('msg').classList.add('hidden');$('dl').classList.remove('hidden');render()};
-$('tC').onclick=()=>{tab='chat';$('tC').classList.add('on');$('tT').classList.remove('on');$('msg').classList.remove('hidden');$('dl').classList.add('hidden');render();$('msg').focus()};
+function chatTab(focus){tab='chat';$('tC').classList.add('on');$('tT').classList.remove('on');$('msg').classList.remove('hidden');$('dl').classList.add('hidden');render();focus&&$('msg').focus()}
+$('tC').onclick=()=>chatTab(true);
+chatTab(false);
+// панель справа можно спрятать — собеседник на весь экран
+let wide=false;try{wide=localStorage.getItem('vp_wide')==='1'}catch(e){}
+function setWide(v){wide=v;$('call').classList.toggle('wide',v);$('bSide').classList.toggle('on2',!v);try{localStorage.setItem('vp_wide',v?'1':'0')}catch(e){}setTimeout(inkDraw,50)}
+$('bSide').onclick=()=>setWide(!wide);$('tHide').onclick=()=>setWide(true);
+setWide(wide);
 $('msg').onkeydown=e=>{
  if(e.key!=='Enter')return;const t=$('msg').value.trim();if(!t)return;
  const item={ts:now(),who:myName,text:t,kind:'chat',mine:true,host:isHost};add(item);
