@@ -10,7 +10,7 @@
 /*
 VOICE: спокойный студийный звонок для клиента
 IDEA: монитор в монтажке — тёмный стол, два кадра, лента текста как субтитры
-PICTURE: собеседник крупно, ты в углу
+PICTURE: собеседник крупно, ты в углу; фон страницы — мир собеседника (3D, печать, кино)
 COLOUR/TYPE: почти чёрный, бренд-циан, стекло; Unbounded + Inter
 LAYOUT: видео слева, лента расшифровки и чата справа; на телефоне — стопкой
 */
@@ -18,6 +18,10 @@ LAYOUT: видео слева, лента расшифровки и чата с�
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
 body{margin:0;background:radial-gradient(1200px 700px at 20% -10%,#12303a 0,transparent 60%),var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+body.t-3d{background:radial-gradient(1000px 600px at 80% 110%,#0e3440 0,transparent 60%),radial-gradient(900px 500px at 10% -10%,#132a3a 0,transparent 60%),#070a0d}
+body.t-print{background:radial-gradient(1000px 600px at 85% 100%,#2a2210 0,transparent 60%),radial-gradient(900px 500px at 10% -10%,#12303a 0,transparent 60%),#0b0c0d}
+body.t-film{background:radial-gradient(900px 600px at 15% 0%,#3a1d10 0,transparent 60%),radial-gradient(1200px 800px at 50% 50%,#101010 0,#050505 100%)}
+#bg{position:fixed;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}
 h1,h2,.u{font-family:Unbounded,Inter,sans-serif;font-weight:600}
 button,input{font:inherit;color:inherit}
 .btn{min-height:44px;padding:0 18px;border-radius:14px;border:1px solid var(--line);background:var(--glass);backdrop-filter:blur(14px);cursor:pointer;display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
@@ -25,11 +29,13 @@ button,input{font:inherit;color:inherit}
 .btn:focus-visible,input:focus-visible{outline:2px solid var(--cy);outline-offset:2px}
 .btn.pri{background:var(--cy);color:#041418;border-color:var(--cy);font-weight:600}
 .btn.off{background:rgba(255,77,94,.18);border-color:var(--red)}
+.btn.on2{background:rgba(34,211,238,.18);border-color:var(--cy)}
 .btn.end{background:var(--red);border-color:var(--red);color:#fff;font-weight:600}
+.btn.sm{min-height:34px;padding:0 12px;border-radius:10px;font-size:13px}
 input{min-height:48px;padding:0 14px;border-radius:14px;border:1px solid var(--line);background:rgba(0,0,0,.35);font-size:16px;width:100%}
 .hidden{display:none!important}
 /* lobby */
-#lobby{min-height:100%;display:grid;place-items:center;padding:24px}
+#lobby{min-height:100%;display:grid;place-items:center;align-content:center;gap:28px;padding:24px}
 .card{width:min(920px,100%);display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:28px;align-items:center}
 .prev{aspect-ratio:16/10;border-radius:22px;overflow:hidden;background:#000;border:1px solid var(--line);position:relative}
 .prev video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
@@ -37,17 +43,32 @@ input{min-height:48px;padding:0 14px;border-radius:14px;border:1px solid var(--l
 .form h1{font-size:clamp(26px,4vw,38px);line-height:1.08;margin:0 0 4px}
 .form p{margin:0;color:var(--mute)}
 .note{font-size:13px;color:var(--mute)}
+.warn{font-size:13px;color:#ffd166}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chips .btn.sel{border-color:var(--cy);color:var(--cy)}
+.recent{width:min(920px,100%);border-radius:22px;border:1px solid var(--line);background:var(--glass);backdrop-filter:blur(14px);padding:16px 18px;display:grid;gap:10px}
+.recent h2{margin:0;font-size:16px}
+.call-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 14px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.call-row .nm{font-weight:600}
+.call-row .kw{font-size:13px;color:var(--mute)}
+.call-row .act{display:flex;gap:6px;grid-row:span 2}
 /* call */
 #call{height:100%;display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:14px;padding:14px}
 .stage{position:relative;border-radius:22px;overflow:hidden;background:#000;border:1px solid var(--line)}
 #remote{width:100%;height:100%;object-fit:contain;background:#000}
+#ink{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;touch-action:none}
+#ink.draw{pointer-events:auto;cursor:crosshair}
 #local{position:absolute;right:14px;top:14px;width:clamp(110px,22%,240px);aspect-ratio:16/10;object-fit:cover;border-radius:14px;border:1px solid var(--line);transform:scaleX(-1);background:#111}
-#local.screen{transform:none}
-.wait{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:24px}
+.wait{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:24px;background:rgba(0,0,0,.35)}
 .wait .box{display:grid;gap:12px;justify-items:center;max-width:460px}
 .link{font-size:13px;word-break:break-all;padding:10px 12px;border-radius:12px;background:rgba(0,0,0,.4);border:1px solid var(--line)}
 .bar{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);display:flex;gap:8px;flex-wrap:wrap;justify-content:center;padding:8px;border-radius:18px;background:rgba(10,12,15,.55);backdrop-filter:blur(16px);border:1px solid var(--line);width:max-content;max-width:calc(100% - 24px)}
+.bar .btn{padding:0 14px}
+.pal{position:absolute;left:50%;top:14px;z-index:2;transform:translateX(-50%);display:flex;gap:8px;align-items:center;padding:8px 10px;border-radius:16px;background:rgba(10,12,15,.7);backdrop-filter:blur(16px);border:1px solid var(--line)}
+.sw{width:30px;height:30px;border-radius:50%;border:2px solid transparent;cursor:pointer;padding:0}
+.sw.sel{border-color:#fff;box-shadow:0 0 0 2px rgba(0,0,0,.6)}
 .tag{position:absolute;left:14px;top:14px;padding:6px 12px;border-radius:10px;background:rgba(0,0,0,.5);font-size:13px}
+.tag2{position:absolute;right:14px;top:calc(14px + clamp(110px,22%,240px)*10/16 + 8px);padding:4px 10px;border-radius:10px;background:rgba(34,211,238,.2);border:1px solid var(--cy);font-size:12px}
 .side{display:grid;grid-template-rows:auto minmax(0,1fr) auto;border-radius:22px;border:1px solid var(--line);background:var(--glass);backdrop-filter:blur(14px);overflow:hidden}
 .tabs{display:flex;gap:6px;padding:10px;border-bottom:1px solid var(--line)}
 .tabs .btn{flex:1;justify-content:center;min-height:38px;font-size:14px}
@@ -65,6 +86,7 @@ input{min-height:48px;padding:0 14px;border-radius:14px;border:1px solid var(--l
 .dot.live{background:var(--red);animation:p 1.4s infinite}
 @keyframes p{50%{opacity:.3}}
 @media (prefers-reduced-motion:reduce){.dot.live{animation:none}}
+@media(max-width:1500px){.bar .l{display:none}}
 @media(max-width:860px){
  .card{grid-template-columns:1fr}
  #call{height:auto;min-height:100%;grid-template-columns:1fr;grid-template-rows:62vh 60vh}
@@ -73,6 +95,7 @@ input{min-height:48px;padding:0 14px;border-radius:14px;border:1px solid var(--l
 </style>
 </head>
 <body>
+<canvas id="bg"></canvas>
 
 <section id="lobby">
  <div class="card">
@@ -82,16 +105,27 @@ input{min-height:48px;padding:0 14px;border-radius:14px;border:1px solid var(--l
    <p id="ls">Видео, звук, экран и расшифровка разговора в файл.</p>
    <label class="note" for="nm">Как тебя подписать в расшифровке</label>
    <input id="nm" placeholder="Имя" autocomplete="name">
+   <div id="themeBox" class="hidden" style="display:grid;gap:6px">
+    <div class="note">Фон звонка под собеседника</div>
+    <div class="chips" id="themes"></div>
+   </div>
    <button class="btn pri" id="go">Начать звонок</button>
    <div class="note" id="ln">Лучше в Chrome и в наушниках — так расшифровка чище и без эха.</div>
   </div>
+ </div>
+ <div class="recent hidden" id="recent">
+  <h2>Последние созвоны</h2>
+  <div class="note">Хранятся 7 дней в этом браузере, потом удаляются сами.</div>
+  <div id="calls"></div>
  </div>
 </section>
 
 <section id="call" class="hidden">
  <div class="stage">
   <video id="remote" autoplay playsinline></video>
+  <canvas id="ink"></canvas>
   <video id="local" autoplay playsinline muted></video>
+  <div class="tag2 hidden" id="shareTag">Ты показываешь экран</div>
   <div class="tag" id="who">—</div>
   <div class="wait" id="wait">
    <div class="box">
@@ -101,11 +135,14 @@ input{min-height:48px;padding:0 14px;border-radius:14px;border:1px solid var(--l
     <button class="btn" id="cp">Скопировать ссылку</button>
    </div>
   </div>
+  <div class="pal hidden" id="pal"></div>
   <div class="bar">
-   <button class="btn" id="bMic">🎙 Микрофон</button>
-   <button class="btn" id="bCam">📷 Камера</button>
-   <button class="btn" id="bScr">🖥 Экран</button>
-   <button class="btn" id="bTr"><span class="dot" id="trDot"></span> Расшифровка</button>
+   <button class="btn" id="bMic" title="Микрофон">🎙<span class="l"> Микрофон</span></button>
+   <button class="btn" id="bCam" title="Камера">📷<span class="l"> Камера</span></button>
+   <button class="btn" id="bScr" title="Показать экран">🖥<span class="l"> Экран</span></button>
+   <button class="btn" id="bPip" title="Мини-окно поверх всех окон">🪟<span class="l"> Мини-окно</span></button>
+   <button class="btn hidden" id="bDraw" title="Рисовать на экране">✏️<span class="l"> Рисовать</span></button>
+   <button class="btn" id="bTr" title="Расшифровка"><span class="dot" id="trDot"></span><span class="l"> Расшифровка</span></button>
    <button class="btn end" id="bEnd">Завершить</button>
   </div>
  </div>
@@ -120,6 +157,7 @@ input{min-height:48px;padding:0 14px;border-radius:14px;border:1px solid var(--l
    <div class="foot">
     <input id="msg" placeholder="Сообщение…" class="hidden">
     <button class="btn" id="dl" style="flex:1;justify-content:center">⬇ Скачать расшифровку</button>
+    <button class="btn hidden" id="dlA" title="Скачать звук звонка">⬇ Звук</button>
    </div>
   </div>
  </aside>
@@ -135,23 +173,117 @@ const room=qs.get('room');
 let isHost=!room;
 const ICE={iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'},{urls:'stun:global.stun.twilio.com:3478'}]};
 let peer,conn,mcall,stream,camTrack,screenTrack,rec,recOn=false,wantRec=true,micOn=true,camOn=true;
-let myName='',theirName='Собеседник',t0=null,tab='tr';
-const log=[];   // {ts, who, text, kind:'tr'|'chat', mine}
-let interimEl=null;
+let myName='',theirName='Собеседник',t0=null,tab='tr',callId=null,present=false,remoteStream=null;
+let remoteShare=false,drawMode=false,penColor='#22d3ee',strokes=[];
+let pipWin=null,pip=null;
+let mrec=null,mdst=null,aChunks=[],audioBlob=null;
+const log=[];   // {ts, who, text, kind:'tr'|'chat', mine, host}
+let interimEl=null,pending='';
+const DAY=864e5,KEEP=7*DAY;
 
 const toast=(m,ms=2600)=>{const t=$('toast');t.textContent=m;t.classList.remove('hidden');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.add('hidden'),ms)};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const hms=ms=>{const s=Math.max(0,Math.floor(ms/1000));return [s/3600|0,(s%3600)/60|0,s%60].map(n=>String(n).padStart(2,'0')).join(':')};
+const p2=n=>String(n).padStart(2,'0');
 const now=()=>Date.now();
+const send=d=>{try{conn&&conn.open&&conn.send(d)}catch(e){}};
 try{$('nm').value=localStorage.getItem('vp_name')||''}catch(e){}
 
+/* ================= темы фона ================= */
+const THEMES={valpod:'VALPOD','3d':'3D',print:'3D-печать',film:'Кино'};
+let theme=qs.get('theme');
+if(!THEMES[theme]){theme='valpod';if(isHost){try{const t=localStorage.getItem('vp_theme');if(THEMES[t])theme=t}catch(e){}}}
+function setTheme(t){theme=t;document.body.className='t-'+t;
+ document.querySelectorAll('#themes .btn').forEach(b=>b.classList.toggle('sel',b.dataset.t===t));
+ try{isHost&&localStorage.setItem('vp_theme',t)}catch(e){}}
+if(isHost){
+ $('themeBox').classList.remove('hidden');
+ $('themes').innerHTML=Object.entries(THEMES).map(([k,v])=>'<button class="btn sm" data-t="'+k+'">'+v+'</button>').join('');
+ $('themes').onclick=e=>{const b=e.target.closest('[data-t]');b&&setTheme(b.dataset.t)};
+}
+setTheme(theme);
+
+const bg=$('bg'),bx=bg.getContext('2d');let bgW=0,bgH=0;
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function bgSize(){bgW=bg.width=innerWidth;bgH=bg.height=innerHeight}
+addEventListener('resize',bgSize);bgSize();
+// 3D-фигуры
+const PHI=(1+Math.sqrt(5))/2;
+function edgesBy(v,len){const e=[];for(let i=0;i<v.length;i++)for(let j=i+1;j<v.length;j++){const d=Math.hypot(v[i][0]-v[j][0],v[i][1]-v[j][1],v[i][2]-v[j][2]);if(Math.abs(d-len)<.01)e.push([i,j])}return e}
+const CUBE=[];for(const x of[-1,1])for(const y of[-1,1])for(const z of[-1,1])CUBE.push([x,y,z]);
+const OCTA=[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]].map(v=>v.map(c=>c*1.4));
+const ICO=[];for(const a of[-1,1])for(const b of[-PHI,PHI]){ICO.push([0,a,b],[a,b,0],[b,0,a])}
+const ICO_N=ICO.map(v=>v.map(c=>c/PHI));
+const SHAPES=[{v:CUBE,e:edgesBy(CUBE,2),x:.14,y:.28,s:.07,sp:.35},{v:ICO_N,e:edgesBy(ICO_N,2/PHI),x:.84,y:.68,s:.11,sp:.22},{v:OCTA,e:edgesBy(OCTA,1.4*Math.SQRT2),x:.72,y:.17,s:.05,sp:.5}];
+function proj(p,ax,ay){let[x,y,z]=p;let c=Math.cos(ay),s=Math.sin(ay);[x,z]=[x*c+z*s,-x*s+z*c];c=Math.cos(ax);s=Math.sin(ax);[y,z]=[y*c-z*s,y*s+z*c];const f=4/(z+5);return[x*f,y*f]}
+function draw3d(t){
+ const W=bgW,H=bgH,hz=H*.64,vx=W/2;bx.lineWidth=1;
+ bx.strokeStyle='rgba(34,211,238,.13)';bx.beginPath();
+ for(let i=-14;i<=14;i++){bx.moveTo(vx+i*W*.02,hz);bx.lineTo(vx+i*W*.16,H)}
+ const off=(t*.25)%1;
+ for(let k=0;k<14;k++){const z=(k+1-off);const y=hz+(H-hz)*(1/z);if(y<H){bx.moveTo(0,y);bx.lineTo(W,y)}}
+ bx.stroke();
+ const m=Math.min(W,H);
+ for(const sh of SHAPES){const cx=sh.x*W,cy=sh.y*H,sz=sh.s*m*2.2;
+  bx.strokeStyle='rgba(34,211,238,.32)';bx.beginPath();
+  const pts=sh.v.map(v=>proj(v,t*sh.sp*.7,t*sh.sp));
+  for(const[i,j]of sh.e){bx.moveTo(cx+pts[i][0]*sz,cy+pts[i][1]*sz);bx.lineTo(cx+pts[j][0]*sz,cy+pts[j][1]*sz)}
+  bx.stroke();bx.fillStyle='rgba(34,211,238,.6)';
+  for(const q of pts){bx.fillRect(cx+q[0]*sz-1.5,cy+q[1]*sz-1.5,3,3)}}
+}
+function drawPrint(t){
+ const W=bgW,H=bgH,cx=W*.82,base=H*.9,lh=4,N=90,r0=Math.min(W,H)*.09;
+ const n=Math.floor((t*7)%(N+25));
+ const r=i=>r0*(1+.35*Math.sin(i/N*Math.PI*1.6+.4)-.15*i/N);
+ for(let i=0;i<Math.min(n,N);i++){const y=base-i*lh,w=r(i);
+  bx.strokeStyle='rgba(255,180,80,'+(i===n-1?.9:.16+.12*(i%2))+')';bx.lineWidth=2.6;
+  bx.beginPath();bx.moveTo(cx-w,y);bx.lineTo(cx+w,y);bx.stroke()}
+ if(n<N){const i=n,y=base-i*lh,w=r(i),nx=cx+Math.sin(t*3)*w;
+  bx.fillStyle='rgba(255,200,120,.95)';bx.fillRect(nx-6,y-16,12,10);
+  bx.strokeStyle='rgba(255,200,120,.35)';bx.beginPath();bx.moveTo(0,y-11);bx.lineTo(W,y-11);bx.stroke()}
+ bx.strokeStyle='rgba(255,180,80,.18)';bx.lineWidth=1;bx.beginPath();bx.moveTo(cx-r0*2,base+4);bx.lineTo(cx+r0*2,base+4);bx.stroke();
+ bx.fillStyle='rgba(255,255,255,.05)';
+ for(let x=20;x<W*.45;x+=28)for(let y=H*.55;y<H;y+=28)bx.fillRect(x,y,2,2);
+}
+const grain=document.createElement('canvas');grain.width=200;grain.height=120;const gx=grain.getContext('2d'),gimg=gx.createImageData(200,120);
+function drawFilm(t){
+ const W=bgW,H=bgH;
+ for(let i=0;i<gimg.data.length;i+=4){const v=Math.random()*255;gimg.data[i]=gimg.data[i+1]=gimg.data[i+2]=v;gimg.data[i+3]=255}
+ gx.putImageData(gimg,0,0);bx.globalAlpha=.035;bx.imageSmoothingEnabled=true;bx.drawImage(grain,0,0,W,H);bx.globalAlpha=1;
+ bx.fillStyle='rgba(255,255,255,.06)';
+ for(const sx of[10,W-30]){for(let y=((t*40)%46)-46;y<H;y+=46){bx.beginPath();bx.roundRect(sx,y,20,28,5);bx.fill()}}
+ const lx=W*(.3+.25*Math.sin(t*.13));const g=bx.createRadialGradient(lx,0,0,lx,0,W*.5);
+ g.addColorStop(0,'rgba(255,120,40,.10)');g.addColorStop(1,'rgba(255,120,40,0)');bx.fillStyle=g;bx.fillRect(0,0,W,H);
+}
+let lastBg=0;
+function bgLoop(ts){requestAnimationFrame(bgLoop);if(ts-lastBg<(RM?1000:40))return;lastBg=ts;
+ bx.clearRect(0,0,bgW,bgH);const t=RM?3:ts/1000;
+ if(theme==='3d')draw3d(t);else if(theme==='print')drawPrint(t);else if(theme==='film')drawFilm(t)}
+requestAnimationFrame(bgLoop);
+
+/* ================= звук входа/выхода ================= */
+let actx=null;
+function ac(){if(!actx){try{actx=new(window.AudioContext||window.webkitAudioContext)()}catch(e){}}actx&&actx.state==='suspended'&&actx.resume();return actx}
+function chime(up){const a=ac();if(!a)return;const t=a.currentTime;
+ (up?[523,784,1047]:[880,659,440]).forEach((f,i)=>{const o=a.createOscillator(),g=a.createGain();o.type='sine';o.frequency.value=f;
+  g.gain.setValueAtTime(0,t+i*.12);g.gain.linearRampToValueAtTime(.18,t+i*.12+.02);g.gain.exponentialRampToValueAtTime(.001,t+i*.12+.35);
+  o.connect(g).connect(a.destination);o.start(t+i*.12);o.stop(t+i*.12+.4)})}
+const baseTitle=document.title;let ttl=null;
+function flashTitle(m){clearInterval(ttl);if(!document.hidden)return;let k=0;ttl=setInterval(()=>{document.title=(k++%2)?baseTitle:m;if(!document.hidden){clearInterval(ttl);document.title=baseTitle}},900)}
+function joined(){if(present)return;present=true;chime(true);toast('🔔 '+theirName+' в звонке');flashTitle('🔔 '+theirName+' зашёл(а)');status('На связи')}
+function left(){if(!present)return;present=false;chime(false);toast('🔕 '+theirName+' вышел(а) из звонка',4000);flashTitle('🔕 '+theirName+' вышел(а)');
+ status(theirName+' вышел(а) из звонка');$('wait').classList.remove('hidden');$('wait').querySelector('h2').textContent='Собеседник отключился';
+ setRemoteShare(false)}
+
+/* ================= лобби ================= */
 if(!isHost){$('lt').textContent='Вас приглашают на созвон';$('go').textContent='Войти в звонок'}
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+const UA=navigator.userAgent;
 if(!SR) $('ln').textContent='Этот браузер не умеет расшифровывать речь — твои слова не попадут в текст. Открой в Chrome.';
+else if(/YaBrowser|OPR\/|Edg\//.test(UA)){$('ln').className='warn';$('ln').textContent='В этом браузере расшифровка работает с пропусками. Открой ссылку в Google Chrome и надень наушники.'}
 
-// превью
 (async()=>{
- try{stream=await navigator.mediaDevices.getUserMedia({video:{width:1280,height:720},audio:{echoCancellation:true,noiseSuppression:true}});
+ try{stream=await navigator.mediaDevices.getUserMedia({video:{width:1280,height:720},audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
   $('pv').srcObject=stream;camTrack=stream.getVideoTracks()[0];}
  catch(e){toast('Нет доступа к камере/микрофону — разреши в браузере',5000)}
 })();
@@ -163,13 +295,15 @@ function start(){
  myName=$('nm').value.trim()||(isHost?'Валера':'Гость');
  try{localStorage.setItem('vp_name',myName)}catch(e){}
  if(!stream){toast('Сначала разреши камеру и микрофон');return}
+ ac();
  $('lobby').classList.add('hidden');$('call').classList.remove('hidden');
  $('local').srcObject=stream;
  const id=isHost?'valpod-'+Math.random().toString(36).slice(2,8)+Date.now().toString(36).slice(-3):undefined;
+ callId=id||room;
  peer=new Peer(id,{config:ICE});
  peer.on('open',pid=>{
   if(isHost){
-   const url=location.origin+location.pathname+'?room='+pid;
+   const url=location.origin+location.pathname+'?room='+pid+(theme!=='valpod'?'&theme='+theme:'');
    $('lnk').textContent=url;status('Комната открыта. Ждём…');
   }else{
    $('wait').querySelector('h2').textContent='Подключаемся…';
@@ -185,49 +319,63 @@ function start(){
   else status('Ошибка связи: '+e.type);
  });
  peer.on('disconnected',()=>{try{peer.reconnect()}catch(e){}});
+ if(isHost)setInterval(saveCall,20000);
 }
 
 function setupConn(c){
  conn=c;
- c.on('open',()=>{c.send({type:'hello',name:myName})});
+ c.on('open',()=>{c.send({type:'hello',name:myName});if(screenTrack)c.send({type:'share',on:true})});
  c.on('data',d=>{
   if(!d||typeof d!=='object')return;
-  if(d.type==='hello'){theirName=String(d.name||'Собеседник').slice(0,40);$('who').textContent=theirName;if(!t0)t0=now();if(isHost)c.send({type:'t0',t0});}
+  if(d.type==='hello'){theirName=String(d.name||'Собеседник').slice(0,40);$('who').textContent=theirName;if(!t0)t0=now();if(isHost)c.send({type:'t0',t0});joined()}
   if(d.type==='t0'&&!isHost)t0=Number(d.t0)||t0;
-  if(d.type==='tr'||d.type==='chat'){add({ts:Number(d.ts)||now(),who:theirName,text:String(d.text).slice(0,2000),kind:d.type,mine:false})}
+  if(d.type==='bye')left();
+  if(d.type==='share')setRemoteShare(!!d.on);
+  if(d.type==='ink')inkRemote(d);
+  if(d.type==='tr'||d.type==='chat'){add({ts:Number(d.ts)||now(),who:theirName,text:String(d.text).slice(0,2000),kind:d.type,mine:false,host:!isHost})}
  });
- c.on('close',()=>{status(theirName+' вышел(а) из звонка');$('wait').classList.remove('hidden');$('wait').querySelector('h2').textContent='Собеседник отключился'});
+ c.on('close',left);
 }
 
 function setupCall(c){
  mcall=c;
  c.on('stream',rs=>{
-  $('remote').srcObject=rs;$('wait').classList.add('hidden');
+  remoteStream=rs;$('remote').srcObject=rs;$('wait').classList.add('hidden');
   if(!t0)t0=now();status('На связи');
   if(SR&&wantRec)startRec();
+  recAudio(rs);pipSync();
  });
  c.on('close',()=>{$('wait').classList.remove('hidden')});
+ const pc=c.peerConnection;
+ if(pc)pc.addEventListener('iceconnectionstatechange',()=>{
+  const s=pc.iceConnectionState;
+  if(s==='failed'||s==='closed')left();
+  if(s==='disconnected')setTimeout(()=>{if(pc.iceConnectionState==='disconnected')left()},4000);
+ });
 }
 
 function status(s){$('st').textContent=s}
 
-// ---- расшифровка
+/* ================= расшифровка ================= */
+function commit(txt){
+ txt=txt.trim();if(!txt)return;
+ const item={ts:now(),who:myName,text:txt,kind:'tr',mine:true,host:isHost};
+ add(item);send({type:'tr',ts:item.ts,text:txt});
+}
 function startRec(){
  if(!SR||recOn)return;
  rec=new SR();rec.lang='ru-RU';rec.continuous=true;rec.interimResults=true;
  rec.onresult=e=>{
   let interim='';
   for(let i=e.resultIndex;i<e.results.length;i++){
-   const r=e.results[i],txt=r[0].transcript.trim();
-   if(r.isFinal&&txt){
-    const item={ts:now(),who:myName,text:txt,kind:'tr',mine:true};
-    add(item);if(conn&&conn.open)conn.send({type:'tr',ts:item.ts,text:txt});
-   }else interim+=r[0].transcript;
+   const r=e.results[i];
+   if(r.isFinal)commit(r[0].transcript);else interim+=r[0].transcript;
   }
-  showInterim(interim.trim());
+  pending=interim.trim();showInterim(pending);
  };
- rec.onend=()=>{recOn=false;showInterim('');if(wantRec&&micOn)setTimeout(startRec,250);else dot()};
- rec.onerror=e=>{if(e.error==='not-allowed'){wantRec=false;toast('Браузер не дал микрофон для расшифровки')}};
+ // браузер сам обрывает распознавание примерно раз в минуту — недосказанное дописываем, перезапуск сразу
+ rec.onend=()=>{recOn=false;if(pending){commit(pending);pending=''}showInterim('');if(wantRec&&micOn)setTimeout(startRec,60);else dot()};
+ rec.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed'){wantRec=false;toast('Браузер не дал микрофон для расшифровки')}};
  try{rec.start();recOn=true}catch(e){}
  dot();
 }
@@ -243,6 +391,32 @@ function showInterim(t){
  $('feed').appendChild(interimEl);scroll();
 }
 
+// Эхо: микрофон гостя без наушников слышит хозяина из колонок, и его браузер
+// распознаёт чужие слова. Начало реплики гостя, которое повторяет реплику хозяина
+// (±30 с), срезаем; если остаётся меньше 3 слов — реплику убираем.
+const nw=s=>s.toLowerCase().replace(/ё/g,'е').replace(/[^a-zа-я0-9]+/g,'');
+function cleanTr(L){
+ const tr=L.filter(x=>x.kind==='tr');
+ const hostL=tr.filter(x=>x.host);
+ return tr.map(x=>{
+  if(x.host)return x;
+  const near=hostL.filter(h=>Math.abs(h.ts-x.ts)<30000);
+  if(!near.length)return x;
+  // сравниваем пары соседних слов: эхо повторяет фразы подряд, а ответ своими словами — нет
+  const B=new Set();near.forEach(h=>{const t=h.text.split(/\s+/).map(nw).filter(Boolean);for(let i=0;i+1<t.length;i++)B.add(t[i]+' '+t[i+1])});
+  const toks=x.text.split(/\s+/).filter(w=>nw(w)),nt=toks.map(nw);
+  let sig=0,miss=0,cut=0,seen=0;
+  for(let i=0;i+1<nt.length;i++){
+   seen++;
+   if(B.has(nt[i]+' '+nt[i+1])){sig++;miss=0;cut=i+2}else if(++miss>=3)break;
+  }
+  if(sig<4||sig<(cut-1)*.6)return x;
+  const rest=toks.slice(cut).join(' ').trim();
+  if(rest.split(/\s+/).filter(w=>nw(w)).length<3)return null;
+  return Object.assign({},x,{text:rest});
+ }).filter(Boolean);
+}
+
 function add(item){
  log.push(item);log.sort((a,b)=>a.ts-b.ts);
  save();
@@ -251,9 +425,8 @@ function add(item){
 }
 function lineHTML(x){return '<div class="ln'+(x.mine?'':' them')+'"><time>'+hms(x.ts-(t0||x.ts))+'</time><b>'+esc(x.who)+':</b> '+esc(x.text)+'</div>'}
 function render(){
- const k=tab==='tr'?'tr':'chat';
- const rows=log.filter(x=>x.kind===k);
- $('feed').innerHTML=rows.length?rows.map(lineHTML).join(''):'<div class="note">'+(k==='tr'?'Здесь появится текст разговора.':'Сообщений пока нет.')+'</div>';
+ const rows=tab==='tr'?cleanTr(log):log.filter(x=>x.kind==='chat');
+ $('feed').innerHTML=rows.length?rows.map(lineHTML).join(''):'<div class="note">'+(tab==='tr'?'Здесь появится текст разговора.':'Сообщений пока нет.')+'</div>';
  interimEl=null;scroll();
 }
 const scroll=()=>{const f=$('feed');f.scrollTop=f.scrollHeight};
@@ -263,57 +436,245 @@ $('tT').onclick=()=>{tab='tr';$('tT').classList.add('on');$('tC').classList.remo
 $('tC').onclick=()=>{tab='chat';$('tC').classList.add('on');$('tT').classList.remove('on');$('msg').classList.remove('hidden');$('dl').classList.add('hidden');render();$('msg').focus()};
 $('msg').onkeydown=e=>{
  if(e.key!=='Enter')return;const t=$('msg').value.trim();if(!t)return;
- const item={ts:now(),who:myName,text:t,kind:'chat',mine:true};add(item);
- if(conn&&conn.open)conn.send({type:'chat',ts:item.ts,text:t});$('msg').value='';
+ const item={ts:now(),who:myName,text:t,kind:'chat',mine:true,host:isHost};add(item);
+ send({type:'chat',ts:item.ts,text:t});$('msg').value='';
 };
 
-// ---- файл
-function fileText(){
- const d=new Date(t0||now()),p=n=>String(n).padStart(2,'0');
- const head='# Созвон '+p(d.getDate())+'.'+p(d.getMonth()+1)+'.'+d.getFullYear()+', '+p(d.getHours())+':'+p(d.getMinutes())+'\n\nУчастники: '+myName+', '+theirName+'\n';
- const last=log.length?log[log.length-1].ts:now();
- const dur='Длительность: '+hms(last-(t0||last))+'\n\n## Расшифровка\n\n';
- const tr=log.filter(x=>x.kind==='tr').map(x=>'['+hms(x.ts-(t0||x.ts))+'] '+x.who+': '+x.text).join('\n')||'(пусто)';
- const ch=log.filter(x=>x.kind==='chat');
- return head+dur+tr+'\n'+(ch.length?'\n## Чат\n\n'+ch.map(x=>'['+hms(x.ts-(t0||x.ts))+'] '+x.who+': '+x.text).join('\n')+'\n':'');
+/* ================= файл ================= */
+function fileText(S){
+ const d=new Date(S.t0||now());
+ const head='# Созвон '+p2(d.getDate())+'.'+p2(d.getMonth()+1)+'.'+d.getFullYear()+', '+p2(d.getHours())+':'+p2(d.getMinutes())+'\n\nУчастники: '+S.me+', '+S.them+'\n';
+ const last=S.log.length?S.log[S.log.length-1].ts:now();
+ const dur='Длительность: '+hms(last-(S.t0||last))+'\n\n## Расшифровка\n\n';
+ const tr=cleanTr(S.log).map(x=>'['+hms(x.ts-(S.t0||x.ts))+'] '+x.who+': '+x.text).join('\n')||'(пусто)';
+ const ch=S.log.filter(x=>x.kind==='chat');
+ return head+dur+tr+'\n'+(ch.length?'\n## Чат\n\n'+ch.map(x=>'['+hms(x.ts-(S.t0||x.ts))+'] '+x.who+': '+x.text).join('\n')+'\n':'');
 }
-function download(){
- const d=new Date(t0||now()),p=n=>String(n).padStart(2,'0');
- const name='созвон_'+d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+'_'+p(d.getHours())+p(d.getMinutes())+'_'+theirName.replace(/[^\wа-яё-]+/gi,'_')+'.md';
- const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([fileText()],{type:'text/markdown;charset=utf-8'}));a.download=name;
- document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);
-}
+const baseName=S=>{const d=new Date(S.t0||now());return 'созвон_'+d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())+'_'+p2(d.getHours())+p2(d.getMinutes())+'_'+String(S.them).replace(/[^\wа-яё-]+/gi,'_')};
+function saveBlob(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)}
+const cur=()=>({t0,me:myName,them:theirName,log});
+function download(){saveBlob(new Blob([fileText(cur())],{type:'text/markdown;charset=utf-8'}),baseName(cur())+'.md')}
 $('dl').onclick=download;
+$('dlA').onclick=()=>audioBlob&&saveBlob(audioBlob,baseName(cur())+'.webm');
 
-// ---- кнопки
+/* ================= запись звука (у хозяина) ================= */
+// Страховка: если расшифровка что-то пропустила, звук можно расшифровать потом.
+function recAudio(rs){
+ if(!isHost||!window.MediaRecorder)return;const a=ac();if(!a)return;
+ try{
+  if(!mdst){
+   mdst=a.createMediaStreamDestination();
+   a.createMediaStreamSource(new MediaStream(stream.getAudioTracks())).connect(mdst);
+   const mt=MediaRecorder.isTypeSupported('audio/webm;codecs=opus')?'audio/webm;codecs=opus':'';
+   mrec=new MediaRecorder(mdst.stream,mt?{mimeType:mt,audioBitsPerSecond:32000}:{});
+   mrec.ondataavailable=e=>{e.data&&e.data.size&&aChunks.push(e.data)};
+   mrec.start(5000);
+  }
+  if(rs&&rs.getAudioTracks().length)a.createMediaStreamSource(new MediaStream(rs.getAudioTracks())).connect(mdst);
+ }catch(e){}
+}
+function stopAudio(){return new Promise(r=>{
+ if(!mrec||mrec.state==='inactive'){r();return}
+ mrec.onstop=()=>{audioBlob=new Blob(aChunks,{type:'audio/webm'});r()};mrec.stop();
+})}
+
+/* ================= последние созвоны (IndexedDB, 7 дней) ================= */
+const idb=(()=>{let p=null;
+ const open=()=>p||(p=new Promise((res,rej)=>{const r=indexedDB.open('vp_calls',1);
+  r.onupgradeneeded=()=>{r.result.createObjectStore('calls',{keyPath:'id'});r.result.createObjectStore('audio')};
+  r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}));
+ const tx=async(st,mode,fn)=>{const db=await open();return new Promise((res,rej)=>{const t=db.transaction(st,mode),s=t.objectStore(st);const q=fn(s);t.oncomplete=()=>res(q&&q.result);t.onerror=()=>rej(t.error)})};
+ return{put:v=>tx('calls','readwrite',s=>s.put(v)),all:()=>tx('calls','readonly',s=>s.getAll()),
+  putA:(id,b)=>tx('audio','readwrite',s=>s.put(b,id)),getA:id=>tx('audio','readonly',s=>s.get(id)),
+  del:id=>Promise.all([tx('calls','readwrite',s=>s.delete(id)),tx('audio','readwrite',s=>s.delete(id))])}})();
+
+const STOP=new Set('потому который которая которые которых просто сейчас вообще короче значит например давай давайте говоря грубо смотри правильно понимаю кажется будет будут можно нужно этого этому этот этом этой этих тогда здесь очень конечно своей своих свою какой какие какую какое какая чтобы тоже было была были будем может могут могу хочу хочется хочешь получается наверное такой такая такие такое потом после через между всего более менее больше меньше сразу прямо именно особо вместе опять снова каждый другой другие сказать говорю говоришь говорит знаешь понял думаю думаешь спасибо привет ладно хорошо отлично супер круто классно слушай общем случае самом деле делать делаю сделать сделаем какой-то что-то где-то тебе тебя меня мной нему ними них него неё нашем наши наших твой твои твоих вот это есть себе себя поэтому потому-что пока уже ещё тоже типа угу ага короче вроде вполне действительно абсолютно немножко чуть-чуть почему сколько столько возможно когда никогда всегда работает работать работаю какой-нибудь какую-нибудь что-нибудь где-нибудь секунду минуту понимаешь видишь смотрите получилось нормально понятно знаете будешь собираюсь'.split(' '));
+function keywords(L){
+ const cnt=new Map();
+ cleanTr(L).forEach(x=>x.text.toLowerCase().replace(/ё/g,'е').split(/[^a-zа-я0-9-]+/).forEach(w=>{
+  if(w.length<5||STOP.has(w))return;const k=w.slice(0,6);const o=cnt.get(k)||{n:0,f:{}};o.n++;o.f[w]=(o.f[w]||0)+1;cnt.set(k,o)}));
+ return[...cnt.values()].filter(o=>o.n>=2).sort((a,b)=>b.n-a.n).slice(0,7)
+  .map(o=>Object.entries(o.f).sort((a,b)=>b[1]-a[1])[0][0]).join(', ');
+}
+function callRecord(id,S,th){
+ const last=S.log.length?S.log[S.log.length-1].ts:S.t0;
+ return{id,t0:S.t0||now(),me:S.me,them:S.them,theme:th,dur:hms(last-(S.t0||last)),ctx:keywords(S.log),log:S.log,updated:now()};
+}
+async function saveCall(){
+ if(!isHost||!callId||!log.some(x=>x.kind==='tr'))return;
+ try{await idb.put(callRecord(callId,cur(),theme))}catch(e){}
+}
+async function listCalls(){
+ if(!isHost)return;
+ let all=[];
+ try{
+  // переносим последний созвон из старой версии звонилки
+  const old=JSON.parse(localStorage.getItem('vp_last_call')||'null');
+  all=await idb.all();
+  if(old&&old.log&&old.log.length&&old.t0&&now()-old.t0<KEEP&&!all.some(c=>Math.abs(c.t0-old.t0)<60000)){
+   old.log.forEach(x=>{if(x.host===undefined)x.host=x.who===old.me});
+   const r=callRecord('legacy-'+old.t0,old,'valpod');await idb.put(r);all.push(r);
+  }
+  for(const c of all)if(now()-c.t0>KEEP)await idb.del(c.id);
+  all=all.filter(c=>now()-c.t0<=KEEP).sort((a,b)=>b.t0-a.t0);
+ }catch(e){return}
+ if(!all.length)return;
+ $('recent').classList.remove('hidden');
+ const fmt=t=>{const d=new Date(t);return p2(d.getDate())+'.'+p2(d.getMonth()+1)+', '+p2(d.getHours())+':'+p2(d.getMinutes())};
+ const left=t=>Math.max(1,Math.ceil((t+KEEP-now())/DAY));
+ $('calls').innerHTML=all.map(c=>'<div class="call-row" data-id="'+esc(c.id)+'"><div><span class="nm">'+esc(c.them)+'</span> <span class="note">· '+fmt(c.t0)+' · '+esc(c.dur)+' · удалится через '+left(c.t0)+' дн.</span></div>'+
+  '<div class="act"><button class="btn sm" data-a="t">⬇ Текст</button><button class="btn sm hidden" data-a="a">⬇ Звук</button></div>'+
+  '<div class="kw">'+(c.ctx?esc(c.ctx):'—')+'</div></div>').join('');
+ for(const c of all){idb.getA(c.id).then(b=>{if(b){const el=document.querySelector('.call-row[data-id="'+CSS.escape(c.id)+'"] [data-a="a"]');el&&el.classList.remove('hidden')}}).catch(()=>{})}
+ $('calls').onclick=async e=>{
+  const b=e.target.closest('[data-a]');if(!b)return;const id=b.closest('.call-row').dataset.id;const c=all.find(x=>x.id===id);if(!c)return;
+  const S={t0:c.t0,me:c.me,them:c.them,log:c.log};
+  if(b.dataset.a==='t')saveBlob(new Blob([fileText(S)],{type:'text/markdown;charset=utf-8'}),baseName(S)+'.md');
+  else{const bl=await idb.getA(id);bl&&saveBlob(bl,baseName(S)+'.webm')}
+ };
+}
+listCalls();
+
+/* ================= кнопки ================= */
 $('bMic').onclick=()=>{micOn=!micOn;stream.getAudioTracks().forEach(t=>t.enabled=micOn);$('bMic').classList.toggle('off',!micOn);micOn?(wantRec&&startRec()):stopRec()};
 $('bCam').onclick=()=>{camOn=!camOn;camTrack&&(camTrack.enabled=camOn);$('bCam').classList.toggle('off',!camOn)};
 function sender(){const pc=mcall&&mcall.peerConnection;return pc&&pc.getSenders().find(s=>s.track&&s.track.kind==='video')}
-$('bScr').onclick=async()=>{
+$('bScr').onclick=()=>{
  if(screenTrack){stopScreen();return}
- try{
-  const ds=await navigator.mediaDevices.getDisplayMedia({video:true});
+ // окно выбора экрана и мини-окно запрашиваются в одном клике — иначе браузер не откроет мини-окно
+ const dsP=navigator.mediaDevices.getDisplayMedia({video:true});
+ const hadPip=!!pipWin;const pipP=hadPip?null:openPip().catch(()=>{});
+ dsP.then(async ds=>{
   screenTrack=ds.getVideoTracks()[0];
   const s=sender();s&&await s.replaceTrack(screenTrack);
-  $('local').srcObject=ds;$('local').classList.add('screen');$('bScr').classList.add('off');
+  $('bScr').classList.add('off');$('shareTag').classList.remove('hidden');
   screenTrack.onended=stopScreen;
- }catch(e){}
+  strokes=[];send({type:'share',on:true});updDraw();pipSync();
+  toast('Мини-окно держит вас обоих поверх других окон. Пометки собеседника видны в нём',4500);
+ }).catch(async()=>{if(pipP){await pipP;closePip()}});
 };
 async function stopScreen(){
  if(!screenTrack)return;screenTrack.stop();screenTrack=null;
  const s=sender();s&&await s.replaceTrack(camTrack);
- $('local').srcObject=stream;$('local').classList.remove('screen');$('bScr').classList.remove('off');
+ $('bScr').classList.remove('off');$('shareTag').classList.add('hidden');
+ strokes=[];send({type:'share',on:false});updDraw();pipSync();
 }
-$('bEnd').onclick=()=>{
- wantRec=false;stopRec();
+$('bPip').onclick=()=>{pipWin?closePip():openPip().catch(()=>toast('Мини-окно работает в Chrome'))};
+$('bEnd').onclick=async()=>{
+ wantRec=false;stopRec();send({type:'bye'});
  if(log.some(x=>x.kind==='tr'))download();
+ await stopAudio();
+ if(isHost&&callId){await saveCall();if(audioBlob)try{await idb.putA(callId,audioBlob)}catch(e){}}
+ if(audioBlob)$('dlA').classList.remove('hidden');
  try{conn&&conn.close();mcall&&mcall.close();peer&&peer.destroy()}catch(e){}
- stream&&stream.getTracks().forEach(t=>t.stop());
+ stream&&stream.getTracks().forEach(t=>t.stop());screenTrack&&screenTrack.stop();closePip();
+ present=false;
  $('wait').classList.remove('hidden');$('wait').querySelector('h2').textContent='Звонок завершён';
- status('Расшифровка скачана. Её можно снова скачать кнопкой ниже.');
+ status('Расшифровка скачана. Её можно снова скачать кнопкой ниже'+(isHost?' или из списка последних созвонов на стартовой странице.':'.'));
 };
 $('cp').onclick=async()=>{try{await navigator.clipboard.writeText($('lnk').textContent);toast('Ссылка скопирована')}catch(e){toast('Выдели ссылку и скопируй вручную')}};
 window.addEventListener('beforeunload',e=>{if(log.length&&peer&&!peer.destroyed){e.preventDefault();e.returnValue=''}});
+window.addEventListener('pagehide',()=>{send({type:'bye'});saveCall()});
+
+/* ================= рисование ================= */
+const COLORS=['#22d3ee','#ffd166','#ff4d5e','#4ade80','#ffffff'];
+function palHTML(){return COLORS.map(c=>'<button class="sw'+(c===penColor?' sel':'')+'" data-c="'+c+'" style="background:'+c+'" aria-label="Цвет"></button>').join('')+'<button class="btn sm" data-clear="1">🧽 Стереть</button>'}
+function bindPal(el){el.innerHTML=palHTML();el.onclick=e=>{
+ const c=e.target.closest('[data-c]');if(c){penColor=c.dataset.c;refreshPals()}
+ if(e.target.closest('[data-clear]')){strokes=[];send({type:'ink',op:'c'});inkDraw()}}}
+function refreshPals(){[$('pal'),pip&&pip.pal].forEach(el=>el&&el.querySelectorAll('.sw').forEach(s=>s.classList.toggle('sel',s.dataset.c===penColor)))}
+bindPal($('pal'));
+function setRemoteShare(on){remoteShare=on;if(!on){drawMode=false;strokes=[]}updDraw();inkDraw()}
+function updDraw(){
+ const can=remoteShare||!!screenTrack;
+ $('bDraw').classList.toggle('hidden',!remoteShare);
+ if(!remoteShare)drawMode=false;
+ $('bDraw').classList.toggle('on2',drawMode);$('pal').classList.toggle('hidden',!drawMode);
+ $('ink').classList.toggle('draw',drawMode);
+ if(!can)strokes=[];inkDraw();
+}
+$('bDraw').onclick=()=>{drawMode=!drawMode;updDraw();drawMode&&toast('Рисуй прямо на экране собеседника — он увидит пометки')};
+function frameRect(cv,vid){const W=cv.clientWidth,H=cv.clientHeight,vw=vid.videoWidth||16,vh=vid.videoHeight||9;const s=Math.min(W/vw,H/vh),w=vw*s,h=vh*s;return{x:(W-w)/2,y:(H-h)/2,w,h}}
+function paint(cv,vid,dpr){
+ const W=cv.clientWidth,H=cv.clientHeight;if(!W||!H)return;
+ if(cv.width!==Math.round(W*dpr)||cv.height!==Math.round(H*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr)}
+ const x=cv.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,W,H);
+ const r=frameRect(cv,vid);x.lineCap='round';x.lineJoin='round';x.lineWidth=Math.max(2.5,r.w/280);
+ for(const st of strokes){if(!st.pts.length)continue;x.strokeStyle=st.c;x.beginPath();
+  st.pts.forEach((p,i)=>{const X=r.x+p[0]*r.w,Y=r.y+p[1]*r.h;i?x.lineTo(X,Y):x.moveTo(X,Y)});
+  if(st.pts.length===1)x.lineTo(r.x+st.pts[0][0]*r.w+.1,r.y+st.pts[0][1]*r.h);x.stroke()}
+}
+let inkQ=false;
+function inkDraw(){if(inkQ)return;inkQ=true;requestAnimationFrame(()=>{inkQ=false;
+ const cv=$('ink');if(remoteShare)paint(cv,$('remote'),devicePixelRatio||1);else cv.getContext('2d').clearRect(0,0,cv.width,cv.height);
+ if(pip&&pip.ink&&screenTrack)paint(pip.ink,pip.scr,pipWin.devicePixelRatio||1)})}
+function inkRemote(d){
+ if(d.op==='c'){strokes=[]}
+ else if(d.op==='s'){strokes.push({id:d.id,c:String(d.c).slice(0,9),pts:[d.p]});if(screenTrack&&!pipWin)toast('✏️ '+theirName+' рисует на твоём экране — открой мини-окно 🪟')}
+ else if(d.op==='m'){const st=strokes.find(s=>s.id===d.id);st&&st.pts.push(d.p)}
+ if(strokes.length>300)strokes.shift();
+ inkDraw();
+}
+function attachInk(cv,vid,enabled){
+ let st=null;
+ const pt=e=>{const b=cv.getBoundingClientRect(),r=frameRect(cv,vid);return[Math.min(1,Math.max(0,(e.clientX-b.left-r.x)/r.w)),Math.min(1,Math.max(0,(e.clientY-b.top-r.y)/r.h))].map(v=>Math.round(v*1e4)/1e4)};
+ cv.addEventListener('pointerdown',e=>{if(!enabled())return;e.preventDefault();try{cv.setPointerCapture(e.pointerId)}catch(_){}
+  st={id:Math.random().toString(36).slice(2,9),c:penColor,pts:[pt(e)]};strokes.push(st);send({type:'ink',op:'s',id:st.id,c:st.c,p:st.pts[0]});inkDraw()});
+ cv.addEventListener('pointermove',e=>{if(!st)return;const p=pt(e);st.pts.push(p);send({type:'ink',op:'m',id:st.id,p});inkDraw()});
+ const end=()=>{st=null};cv.addEventListener('pointerup',end);cv.addEventListener('pointercancel',end);
+}
+attachInk($('ink'),$('remote'),()=>drawMode&&remoteShare);
+addEventListener('resize',inkDraw);$('remote').addEventListener('resize',inkDraw);$('remote').addEventListener('loadedmetadata',inkDraw);
+
+/* ================= мини-окно поверх всех окон ================= */
+const PIP_CSS=`*{box-sizing:border-box}body{margin:0;background:#0b0d10;color:#eef3f6;font:13px/1.4 Inter,system-ui,sans-serif;height:100vh;display:grid;grid-template-rows:minmax(0,1fr) auto;gap:6px;padding:6px;overflow:hidden}
+.main{position:relative;border-radius:12px;overflow:hidden;background:#000;border:1px solid rgba(255,255,255,.12)}
+.main video{width:100%;height:100%;object-fit:contain;display:block}
+canvas{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair;touch-action:none}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:6px}.row.one{grid-template-columns:1fr}
+.row video{width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:10px;background:#111;border:1px solid rgba(255,255,255,.12);display:block}
+.me{transform:scaleX(-1)}.hidden{display:none!important}
+.pal{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.sw{width:22px;height:22px;border-radius:50%;border:2px solid transparent;cursor:pointer;padding:0}.sw.sel{border-color:#fff}
+.btn{min-height:26px;padding:0 10px;border-radius:8px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.07);color:inherit;cursor:pointer;font:inherit}
+.lbl{position:absolute;left:6px;top:6px;padding:2px 8px;border-radius:8px;background:rgba(0,0,0,.55);font-size:11px}`;
+async function openPip(){
+ if(pipWin)return;
+ if(!('documentPictureInPicture' in window)){
+  if(document.pictureInPictureEnabled){await $('local').requestPictureInPicture();return}
+  throw new Error('no pip');
+ }
+ pipWin=await documentPictureInPicture.requestWindow({width:380,height:420});
+ const d=pipWin.document;d.title='Созвон VALPOD';
+ const s=d.createElement('style');s.textContent=PIP_CSS;d.head.appendChild(s);
+ d.body.innerHTML='<div class="main" id="m"><video id="scr" autoplay muted playsinline></video><video id="them" autoplay muted playsinline class="hidden"></video><canvas id="ink"></canvas><div class="lbl" id="lbl"></div></div>'+
+  '<div><div class="row" id="row"><video id="them2" autoplay muted playsinline></video><video id="me" class="me" autoplay muted playsinline></video></div><div class="pal" id="pal" style="margin-top:6px"></div></div>';
+ const g=id=>d.getElementById(id);
+ pip={scr:g('scr'),them:g('them'),them2:g('them2'),me:g('me'),ink:g('ink'),pal:g('pal'),lbl:g('lbl'),row:g('row')};
+ bindPal(pip.pal);
+ attachInk(pip.ink,pip.scr,()=>!!screenTrack);
+ pip.scr.addEventListener('resize',inkDraw);pip.scr.addEventListener('loadedmetadata',inkDraw);pipWin.addEventListener('resize',inkDraw);
+ pipWin.addEventListener('pagehide',()=>{pipWin=null;pip=null;$('bPip').classList.remove('on2')});
+ $('bPip').classList.add('on2');pipSync();
+}
+function closePip(){try{pipWin&&pipWin.close()}catch(e){}pipWin=null;pip=null;$('bPip').classList.remove('on2')}
+function pipSync(){
+ if(!pip)return;
+ const sharing=!!screenTrack;
+ pip.me.srcObject=stream;
+ if(sharing){
+  pip.scr.srcObject=new MediaStream([screenTrack]);pip.scr.classList.remove('hidden');pip.them.classList.add('hidden');
+  pip.ink.classList.remove('hidden');pip.them2.classList.remove('hidden');pip.them2.srcObject=remoteStream;
+  pip.row.classList.remove('one');pip.pal.classList.remove('hidden');pip.lbl.textContent='Твой экран · пометки видны обоим';
+ }else{
+  pip.scr.classList.add('hidden');pip.them.classList.remove('hidden');pip.them.srcObject=remoteStream;
+  pip.ink.classList.add('hidden');pip.them2.classList.add('hidden');pip.row.classList.add('one');pip.pal.classList.add('hidden');
+  pip.lbl.textContent=theirName;
+  // в режиме без демонстрации: собеседник крупно, ты ниже
+ }
+ inkDraw();
+}
+
 render();
 }
 </script>
