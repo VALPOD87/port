@@ -569,6 +569,8 @@ $('bEnd').onclick=async()=>{
  try{conn&&conn.close();mcall&&mcall.close();peer&&peer.destroy()}catch(e){}
  stream&&stream.getTracks().forEach(t=>t.stop());screenTrack&&screenTrack.stop();closePip();
  present=false;
+ // хозяин сразу возвращается в главное меню — там свежий созвон уже в списке
+ if(isHost){toast('Звонок завершён, расшифровка скачана');setTimeout(()=>{location.href=location.pathname},1200);return}
  $('wait').classList.remove('hidden');$('wait').querySelector('h2').textContent='Звонок завершён';
  status('Расшифровка скачана. Её можно снова скачать кнопкой ниже'+(isHost?' или из списка последних созвонов на стартовой странице.':'.'));
 };
