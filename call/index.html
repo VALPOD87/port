@@ -152,6 +152,7 @@ input{min-height:48px;padding:0 14px;border-radius:14px;border:1px solid var(--l
    <button class="btn hidden" id="bDraw" title="Рисовать на экране">✏️<span class="l"> Рисовать</span></button>
    <button class="btn" id="bSide" title="Показать или скрыть чат и расшифровку">💬<span class="l"> Панель</span></button>
    <button class="btn" id="bTr" title="Расшифровка"><span class="dot" id="trDot"></span><span class="l"> Расшифровка</span></button>
+   <button class="btn hidden" id="bMac" title="Запись и расшифровка на твоём Mac (программа «Расшифровка VALPOD»)"><span class="dot" id="macDot"></span><span class="l"> Mac</span></button>
    <button class="btn end" id="bEnd">Завершить</button>
   </div>
  </div>
@@ -280,8 +281,8 @@ function chime(up){const a=ac();if(!a)return;const t=a.currentTime;
   o.connect(g).connect(a.destination);o.start(t+i*.12);o.stop(t+i*.12+.4)})}
 const baseTitle=document.title;let ttl=null;
 function flashTitle(m){clearInterval(ttl);if(!document.hidden)return;let k=0;ttl=setInterval(()=>{document.title=(k++%2)?baseTitle:m;if(!document.hidden){clearInterval(ttl);document.title=baseTitle}},900)}
-function joined(){if(present)return;present=true;chime(true);toast('🔔 '+theirName+' в звонке');flashTitle('🔔 '+theirName+' зашёл(а)');status('На связи')}
-function left(){if(!present)return;present=false;chime(false);toast('🔕 '+theirName+' вышел(а) из звонка',4000);flashTitle('🔕 '+theirName+' вышел(а)');
+function joined(){if(present)return;present=true;macStart();chime(true);toast('🔔 '+theirName+' в звонке');flashTitle('🔔 '+theirName+' зашёл(а)');status('На связи')}
+function left(){if(!present)return;present=false;macLeft();chime(false);toast('🔕 '+theirName+' вышел(а) из звонка',4000);flashTitle('🔕 '+theirName+' вышел(а)');
  status(theirName+' вышел(а) из звонка');$('wait').classList.remove('hidden');$('wait').querySelector('h2').textContent='Собеседник отключился';
  setRemoteShare(false)}
 
@@ -305,6 +306,7 @@ function start(){
  myName=$('nm').value.trim()||(isHost?'Валера':'Гость');
  try{localStorage.setItem('vp_name',myName)}catch(e){}
  if(!stream){toast('Сначала разреши камеру и микрофон');return}
+ macCheck();
  ac();
  $('lobby').classList.add('hidden');$('call').classList.remove('hidden');
  $('local').srcObject=stream;
@@ -365,6 +367,24 @@ function setupCall(c){
 }
 
 function status(s){$('st').textContent=s}
+
+/* ================= расшифровка на Mac ================= */
+// Программа «Расшифровка VALPOD» слушает 127.0.0.1:47811 и принимает команды только с этого сайта.
+// Работает только у хозяина звонка и только если программа запущена на этом компьютере.
+const MAC='http://127.0.0.1:47811';
+let macOk=false,macWant=true,macRec=false,macLeftT=null;
+try{macWant=localStorage.getItem('vp_mac')!=='0'}catch(e){}
+async function macCall(p,keep){try{const r=await fetch(MAC+p,{cache:'no-store',keepalive:!!keep});return await r.json()}catch(e){return null}}
+function macUI(){const b=$('bMac');b.classList.toggle('hidden',!macOk);b.classList.toggle('off',!macWant);$('macDot').classList.toggle('live',macWant&&macRec)}
+async function macCheck(){if(!isHost)return;const s=await macCall('/status');macOk=!!(s&&s.ok);macRec=!!(s&&s.recording);macUI();if(macOk&&present)macStart()}
+async function macStart(){clearTimeout(macLeftT);if(!isHost||!macOk||!macWant)return;
+ const s=await macCall('/start?me='+encodeURIComponent(myName)+'&them='+encodeURIComponent(theirName));
+ const was=macRec;macRec=!!(s&&s.recording);macUI();if(macRec&&!was)toast('⏺ Mac записывает созвон')}
+async function macStop(keep){clearTimeout(macLeftT);if(!isHost||!macOk||!macRec)return;macRec=false;macUI();await macCall('/stop',keep)}
+// собеседник пропал: ждём 2 минуты, вдруг переподключится
+function macLeft(){clearTimeout(macLeftT);if(macRec)macLeftT=setTimeout(()=>macStop(),120000)}
+$('bMac').onclick=()=>{macWant=!macWant;try{localStorage.setItem('vp_mac',macWant?'1':'0')}catch(e){}
+ if(macWant){present?macStart():macUI();toast('Запись на Mac включена')}else{macStop();toast('Запись на Mac выключена — расшифровка будет только в браузере')}};
 
 /* ================= расшифровка ================= */
 function commit(txt){
@@ -579,7 +599,8 @@ async function stopScreen(){
 $('bPip').onclick=()=>{pipWin?closePip():openPip().catch(()=>toast('Мини-окно работает в Chrome'))};
 $('bEnd').onclick=async()=>{
  wantRec=false;stopRec();send({type:'bye'});
- if(log.some(x=>x.kind==='tr'))download();
+ const macWas=macOk&&macWant;macStop();
+ if(log.some(x=>x.kind==='tr')&&!macWas)download();
  await stopAudio();
  if(isHost&&callId){await saveCall();if(audioBlob)try{await idb.putA(callId,audioBlob)}catch(e){}}
  if(audioBlob)$('dlA').classList.remove('hidden');
@@ -587,13 +608,13 @@ $('bEnd').onclick=async()=>{
  stream&&stream.getTracks().forEach(t=>t.stop());screenTrack&&screenTrack.stop();closePip();
  present=false;
  // хозяин сразу возвращается в главное меню — там свежий созвон уже в списке
- if(isHost){toast('Звонок завершён, расшифровка скачана');setTimeout(()=>{location.href=location.pathname},1200);return}
+ if(isHost){toast(macWas?'Звонок завершён, расшифровка готовится на Mac':'Звонок завершён, расшифровка скачана');setTimeout(()=>{location.href=location.pathname},1200);return}
  $('wait').classList.remove('hidden');$('wait').querySelector('h2').textContent='Звонок завершён';
  status('Расшифровка скачана. Её можно снова скачать кнопкой ниже'+(isHost?' или из списка последних созвонов на стартовой странице.':'.'));
 };
 $('cp').onclick=async()=>{try{await navigator.clipboard.writeText($('lnk').textContent);toast('Ссылка скопирована')}catch(e){toast('Выдели ссылку и скопируй вручную')}};
 window.addEventListener('beforeunload',e=>{if(log.length&&peer&&!peer.destroyed){e.preventDefault();e.returnValue=''}});
-window.addEventListener('pagehide',()=>{send({type:'bye'});saveCall()});
+window.addEventListener('pagehide',()=>{send({type:'bye'});saveCall();macStop(true)});
 
 /* ================= рисование ================= */
 const COLORS=['#22d3ee','#ffd166','#ff4d5e','#4ade80','#ffffff'];
