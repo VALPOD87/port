@@ -111,7 +111,7 @@ input{min-height:48px;padding:0 14px;border-radius:14px;border:1px solid var(--l
   <div class="form">
    <h1 id="lt">Созвон VALPOD</h1>
    <p id="ls">Видео, звук, экран и расшифровка разговора в файл.</p>
-   <label class="note" for="nm">Как тебя подписать в расшифровке</label>
+   <label class="note" for="nm">Как тебя подписать в расшифровке — имя полностью</label>
    <input id="nm" placeholder="Имя" autocomplete="name">
    <div id="themeBox" class="hidden" style="display:grid;gap:6px">
     <div class="note">Фон звонка под собеседника</div>
@@ -134,7 +134,7 @@ input{min-height:48px;padding:0 14px;border-radius:14px;border:1px solid var(--l
   <canvas id="ink"></canvas>
   <video id="local" autoplay playsinline muted></video>
   <div class="tag2 hidden" id="shareTag">Ты показываешь экран</div>
-  <div class="tag" id="who">—</div>
+  <div class="tag" id="who" title="">—</div>
   <div class="wait" id="wait">
    <div class="box">
     <h2 style="margin:0;font-size:22px">Ждём собеседника</h2>
@@ -187,6 +187,7 @@ let peer,conn,mcall,stream,camTrack,screenTrack,rec,recOn=false,wantRec=true,mic
 let myName='',theirName='Собеседник',t0=null,tab='chat',callId=null,present=false,remoteStream=null;
 let remoteShare=false,drawMode=false,penColor='#22d3ee',strokes=[];
 let pipWin=null,pip=null;
+let ending=false,retryT=null,tries=0,graceT=null,overlayOn=false,overlayPing=null,inkQueue=[],inkFlushT=null,macVer=0;
 let mrec=null,mdst=null,aChunks=[],audioBlob=null;
 const log=[];   // {ts, who, text, kind:'tr'|'chat', mine, host}
 let interimEl=null,pending='';
@@ -198,6 +199,8 @@ const hms=ms=>{const s=Math.max(0,Math.floor(ms/1000));return [s/3600|0,(s%3600)
 const p2=n=>String(n).padStart(2,'0');
 const now=()=>Date.now();
 const send=d=>{try{conn&&conn.open&&conn.send(d)}catch(e){}};
+// служебные события (обрывы связи, демонстрация) — попадают в файл, чтобы потом понять, что случилось
+function note(t){log.push({ts:now(),who:'',text:t,kind:'sys',mine:true,host:isHost});save();if(isHost&&macOk&&macRec)macCall('/note?t='+encodeURIComponent(t))}
 try{$('nm').value=localStorage.getItem('vp_name')||''}catch(e){}
 
 /* ================= темы фона ================= */
@@ -281,7 +284,7 @@ function chime(up){const a=ac();if(!a)return;const t=a.currentTime;
   o.connect(g).connect(a.destination);o.start(t+i*.12);o.stop(t+i*.12+.4)})}
 const baseTitle=document.title;let ttl=null;
 function flashTitle(m){clearInterval(ttl);if(!document.hidden)return;let k=0;ttl=setInterval(()=>{document.title=(k++%2)?baseTitle:m;if(!document.hidden){clearInterval(ttl);document.title=baseTitle}},900)}
-function joined(){if(present)return;present=true;macStart();chime(true);toast('🔔 '+theirName+' в звонке');flashTitle('🔔 '+theirName+' зашёл(а)');status('На связи')}
+function joined(){clearTimeout(graceT);if(present)return;present=true;macStart();chime(true);toast('🔔 '+theirName+' в звонке');flashTitle('🔔 '+theirName+' зашёл(а)');status('На связи')}
 function left(){if(!present)return;present=false;macLeft();chime(false);toast('🔕 '+theirName+' вышел(а) из звонка',4000);flashTitle('🔕 '+theirName+' вышел(а)');
  status(theirName+' вышел(а) из звонка');$('wait').classList.remove('hidden');$('wait').querySelector('h2').textContent='Собеседник отключился';
  setRemoteShare(false)}
@@ -324,8 +327,9 @@ function start(){
    setupCall(peer.call(room,stream,{metadata:{name:myName}}));
   }
  });
- peer.on('connection',c=>{if(conn&&conn.open){c.close();return}setupConn(c)});
- peer.on('call',c=>{c.answer(stream);setupCall(c)});
+ peer.on('connection',c=>{const old=conn;setupConn(c);if(old&&old!==c)try{old.close()}catch(e){}});
+ // при переподключении во время демонстрации сразу отдаём экран, а не камеру
+ peer.on('call',c=>{c.answer(outStream());setupCall(c)});
  peer.on('error',e=>{
   if(e.type==='peer-unavailable')status('Комната не найдена — возможно, звонок уже закрыт');
   else status('Ошибка связи: '+e.type);
@@ -333,37 +337,64 @@ function start(){
  peer.on('disconnected',()=>{try{peer.reconnect()}catch(e){}});
  if(isHost)setInterval(saveCall,20000);
 }
+// хозяин может поправить имя собеседника (например, «Же» → «Женя»): нажми на имя в углу
+function alias(n){try{return localStorage.getItem('vp_alias_'+n)||n}catch(e){return n}}
+$('who').onclick=()=>{if(!isHost||!present)return;const w=$('who');w.contentEditable='true';w.focus();document.getSelection().selectAllChildren(w)};
+$('who').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('who').blur()}};
+$('who').onblur=()=>{const w=$('who');if(w.contentEditable!=='true')return;w.contentEditable='false';
+ const v=w.textContent.trim().slice(0,40);if(!v||v===theirName){w.textContent=theirName;return}
+ try{localStorage.setItem('vp_alias_'+(conn&&conn.vpRaw||theirName),v)}catch(e){}
+ theirName=v;log.forEach(x=>{if(!x.mine&&x.kind!=='sys')x.who=v});save();render();macStart();toast('Теперь подписываю: '+v)};
 
+function outStream(){return screenTrack?new MediaStream([screenTrack,...stream.getAudioTracks()]):stream}
 function setupConn(c){
  conn=c;
  c.on('open',()=>{c.send({type:'hello',name:myName});if(screenTrack)c.send({type:'share',on:true})});
  c.on('data',d=>{
   if(!d||typeof d!=='object')return;
-  if(d.type==='hello'){theirName=String(d.name||'Собеседник').slice(0,40);$('who').textContent=theirName;if(!t0)t0=now();if(isHost)c.send({type:'t0',t0});joined()}
+  if(d.type==='hello'){const raw=String(d.name||'Собеседник').slice(0,40);c.vpRaw=raw;theirName=isHost?alias(raw):raw;$('who').textContent=theirName;$('who').title=isHost?'Нажми, чтобы поправить имя в расшифровке':'';if(!t0)t0=now();if(isHost)c.send({type:'t0',t0});if(present)note('Собеседник переподключился');joined()}
   if(d.type==='t0'&&!isHost)t0=Number(d.t0)||t0;
-  if(d.type==='bye')left();
+  if(d.type==='bye'){if(!isHost)ending=true;clearTimeout(graceT);left()}
   if(d.type==='share')setRemoteShare(!!d.on);
   if(d.type==='ink')inkRemote(d);
   if(d.type==='tr'||d.type==='chat'){add({ts:Number(d.ts)||now(),who:theirName,text:String(d.text).slice(0,2000),kind:d.type,mine:false,host:!isHost})}
  });
- c.on('close',left);
+ c.on('close',()=>{if(c!==conn)return;if(!isHost&&!ending){reconnect();return}left()});
 }
 
 function setupCall(c){
- mcall=c;
+ const old=mcall;mcall=c;if(old&&old!==c)try{old.close()}catch(e){}
  c.on('stream',rs=>{
+  if(c!==mcall)return;tries=0;clearTimeout(graceT);
   remoteStream=rs;$('remote').srcObject=rs;$('wait').classList.add('hidden');
   if(!t0)t0=now();status('На связи');
   if(SR&&wantRec)startRec();
   recAudio(rs);pipSync();
  });
- c.on('close',()=>{$('wait').classList.remove('hidden')});
+ c.on('close',()=>{if(c!==mcall||ending)return;if(!isHost)reconnect();else lost()});
  const pc=c.peerConnection;
  if(pc)pc.addEventListener('iceconnectionstatechange',()=>{
+  if(c!==mcall||ending)return;
   const s=pc.iceConnectionState;
-  if(s==='failed'||s==='closed')left();
-  if(s==='disconnected')setTimeout(()=>{if(pc.iceConnectionState==='disconnected')left()},4000);
+  if(s==='disconnected'){status('Связь подвисла — ждём…');note('Связь подвисла');
+   setTimeout(()=>{if(c===mcall&&pc.iceConnectionState==='disconnected'){note('Связь не вернулась за 12 с');isHost?lost():reconnect()}},12000)}
+  if(s==='failed'){note('Связь оборвалась');isHost?lost():reconnect()}
+  if(s==='connected'||s==='completed'){status('На связи');$('wait').classList.add('hidden')}
  });
+ if(screenTrack)tuneScreen();
+}
+// у хозяина: даём гостю 25 секунд переподключиться и только потом считаем, что он ушёл
+function lost(){clearTimeout(graceT);status('Связь прервалась — ждём, пока собеседник переподключится…');graceT=setTimeout(()=>{if(!ending)left()},25000)}
+// у гостя: сам перезваниваем хозяину, с паузой между попытками
+function reconnect(){
+ if(isHost||ending||retryT)return;
+ status('Связь прервалась — переподключаемся…');
+ retryT=setTimeout(()=>{retryT=null;if(ending||!peer||peer.destroyed)return;tries++;
+  if(peer.disconnected){try{peer.reconnect()}catch(e){}}
+  if(!conn||!conn.open)setupConn(peer.connect(room,{reliable:true}));
+  setupCall(peer.call(room,outStream(),{metadata:{name:myName}}));
+  if(tries<20)setTimeout(()=>{if(!ending&&mcall&&mcall.peerConnection&&!/connected|completed/.test(mcall.peerConnection.iceConnectionState))reconnect()},10000);
+ },Math.min(8000,1500*(tries+1)));
 }
 
 function status(s){$('st').textContent=s}
@@ -376,7 +407,7 @@ let macOk=false,macWant=true,macRec=false,macLeftT=null;
 try{macWant=localStorage.getItem('vp_mac')!=='0'}catch(e){}
 async function macCall(p,keep){try{const r=await fetch(MAC+p,{cache:'no-store',keepalive:!!keep});return await r.json()}catch(e){return null}}
 function macUI(){const b=$('bMac');b.classList.toggle('hidden',!macOk);b.classList.toggle('off',!macWant);$('macDot').classList.toggle('live',macWant&&macRec)}
-async function macCheck(){if(!isHost)return;const s=await macCall('/status');macOk=!!(s&&s.ok);macRec=!!(s&&s.recording);macUI();if(macOk&&present)macStart()}
+async function macCheck(){if(!isHost)return;const s=await macCall('/status');macOk=!!(s&&s.ok);macVer=s&&s.version||0;macRec=!!(s&&s.recording);macUI();if(macOk&&present)macStart()}
 async function macStart(){clearTimeout(macLeftT);if(!isHost||!macOk||!macWant)return;
  const s=await macCall('/start?me='+encodeURIComponent(myName)+'&them='+encodeURIComponent(theirName));
  const was=macRec;macRec=!!(s&&s.recording);macUI();if(macRec&&!was)toast('⏺ Mac записывает созвон')}
@@ -484,8 +515,9 @@ function fileText(S){
  const last=S.log.length?S.log[S.log.length-1].ts:now();
  const dur='Длительность: '+hms(last-(S.t0||last))+'\n\n## Расшифровка\n\n';
  const tr=cleanTr(S.log).map(x=>'['+hms(x.ts-(S.t0||x.ts))+'] '+x.who+': '+x.text).join('\n')||'(пусто)';
- const ch=S.log.filter(x=>x.kind==='chat');
- return head+dur+tr+'\n'+(ch.length?'\n## Чат\n\n'+ch.map(x=>'['+hms(x.ts-(S.t0||x.ts))+'] '+x.who+': '+x.text).join('\n')+'\n':'');
+ const ch=S.log.filter(x=>x.kind==='chat'),sy=S.log.filter(x=>x.kind==='sys');
+ return head+dur+tr+'\n'+(ch.length?'\n## Чат\n\n'+ch.map(x=>'['+hms(x.ts-(S.t0||x.ts))+'] '+x.who+': '+x.text).join('\n')+'\n':'')
+  +(sy.length?'\n## Связь и демонстрация\n\n'+sy.map(x=>'['+hms(x.ts-(S.t0||x.ts))+'] '+x.text).join('\n')+'\n':'');
 }
 const baseName=S=>{const d=new Date(S.t0||now());return 'созвон_'+d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())+'_'+p2(d.getHours())+p2(d.getMinutes())+'_'+String(S.them).replace(/[^\wа-яё-]+/gi,'_')};
 function saveBlob(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)}
@@ -576,28 +608,46 @@ listCalls();
 $('bMic').onclick=()=>{micOn=!micOn;stream.getAudioTracks().forEach(t=>t.enabled=micOn);$('bMic').classList.toggle('off',!micOn);micOn?(wantRec&&startRec()):stopRec()};
 $('bCam').onclick=()=>{camOn=!camOn;camTrack&&(camTrack.enabled=camOn);$('bCam').classList.toggle('off',!camOn)};
 function sender(){const pc=mcall&&mcall.peerConnection;return pc&&pc.getSenders().find(s=>s.track&&s.track.kind==='video')}
+// экран без ограничений забивал канал (особенно Сербия ↔ Россия) — отсюда подвисания и обрывы
+async function tuneScreen(){
+ const s=sender();if(!s||!s.getParameters)return;
+ try{const p=s.getParameters();p.encodings=p.encodings&&p.encodings.length?p.encodings:[{}];
+  p.encodings[0].maxBitrate=1500000;p.encodings[0].maxFramerate=15;p.degradationPreference='maintain-resolution';await s.setParameters(p)}catch(e){}
+}
+async function untuneScreen(){
+ const s=sender();if(!s||!s.getParameters)return;
+ try{const p=s.getParameters();if(p.encodings&&p.encodings[0]){delete p.encodings[0].maxBitrate;delete p.encodings[0].maxFramerate}p.degradationPreference='balanced';await s.setParameters(p)}catch(e){}
+}
 $('bScr').onclick=()=>{
- if(screenTrack){stopScreen();return}
+ if(screenTrack){note('Демонстрация остановлена кнопкой «Экран»');stopScreen();return}
  // окно выбора экрана и мини-окно запрашиваются в одном клике — иначе браузер не откроет мини-окно
- const dsP=navigator.mediaDevices.getDisplayMedia({video:true});
+ const dsP=navigator.mediaDevices.getDisplayMedia({video:{width:{max:1920},height:{max:1080},frameRate:{ideal:15,max:15}},audio:false});
  const hadPip=!!pipWin;const pipP=hadPip?null:openPip().catch(()=>{});
  dsP.then(async ds=>{
   screenTrack=ds.getVideoTracks()[0];
-  const s=sender();s&&await s.replaceTrack(screenTrack);
+  try{screenTrack.contentHint='detail'}catch(e){}
+  const s=sender();s&&await s.replaceTrack(screenTrack);await tuneScreen();
   $('bScr').classList.add('off');$('shareTag').classList.remove('hidden');
-  screenTrack.onended=stopScreen;
-  strokes=[];send({type:'share',on:true});updDraw();pipSync();
-  toast('Мини-окно держит вас обоих поверх других окон. Пометки собеседника видны в нём',4500);
+  screenTrack.onended=()=>{note('Демонстрацию остановил браузер (кнопка «Закрыть доступ» или закрытое окно)');stopScreen()};
+  screenTrack.onmute=()=>note('Демонстрация: кадры перестали приходить (окно свёрнуто или скрыто?)');
+  screenTrack.onunmute=()=>note('Демонстрация: кадры снова идут');
+  const surf=(screenTrack.getSettings&&screenTrack.getSettings().displaySurface)||'';
+  note('Демонстрация включена: '+({monitor:'весь экран',window:'окно',browser:'вкладка'}[surf]||'экран'));
+  strokes=[];send({type:'share',on:true});await overlayStart(surf);updDraw();pipSync();
+  toast(overlayOn?'Пометки собеседника появятся прямо на твоём экране. В мини-окне — только собеседник'
+   :(surf==='monitor'?'Пометки собеседника видны в мини-окне. Чтобы они были прямо на экране, запусти «Расшифровку VALPOD» на Маке'
+   :'Пометки собеседника видны в мини-окне. Прямо на экране они появляются, когда показываешь весь экран'),5000);
  }).catch(async()=>{if(pipP){await pipP;closePip()}});
 };
 async function stopScreen(){
- if(!screenTrack)return;screenTrack.stop();screenTrack=null;
- const s=sender();s&&await s.replaceTrack(camTrack);
+ if(!screenTrack)return;screenTrack.onended=null;screenTrack.stop();screenTrack=null;overlayStop();
+ const s=sender();s&&await s.replaceTrack(camTrack);await untuneScreen();
  $('bScr').classList.remove('off');$('shareTag').classList.add('hidden');
  strokes=[];send({type:'share',on:false});updDraw();pipSync();
 }
 $('bPip').onclick=()=>{pipWin?closePip():openPip().catch(()=>toast('Мини-окно работает в Chrome'))};
 $('bEnd').onclick=async()=>{
+ ending=true;clearTimeout(retryT);clearTimeout(graceT);overlayStop();
  wantRec=false;stopRec();send({type:'bye'});
  const macWas=macOk&&macWant;macStop();
  if(log.some(x=>x.kind==='tr')&&!macWas)download();
@@ -614,14 +664,14 @@ $('bEnd').onclick=async()=>{
 };
 $('cp').onclick=async()=>{try{await navigator.clipboard.writeText($('lnk').textContent);toast('Ссылка скопирована')}catch(e){toast('Выдели ссылку и скопируй вручную')}};
 window.addEventListener('beforeunload',e=>{if(log.length&&peer&&!peer.destroyed){e.preventDefault();e.returnValue=''}});
-window.addEventListener('pagehide',()=>{send({type:'bye'});saveCall();macStop(true)});
+window.addEventListener('pagehide',()=>{ending=true;send({type:'bye'});saveCall();overlayStop(true);macStop(true)});
 
 /* ================= рисование ================= */
 const COLORS=['#22d3ee','#ffd166','#ff4d5e','#4ade80','#ffffff'];
 function palHTML(){return COLORS.map(c=>'<button class="sw'+(c===penColor?' sel':'')+'" data-c="'+c+'" style="background:'+c+'" aria-label="Цвет"></button>').join('')+'<button class="btn sm" data-clear="1">🧽 Стереть</button>'}
 function bindPal(el){el.innerHTML=palHTML();el.onclick=e=>{
  const c=e.target.closest('[data-c]');if(c){penColor=c.dataset.c;refreshPals()}
- if(e.target.closest('[data-clear]')){strokes=[];send({type:'ink',op:'c'});inkDraw()}}}
+ if(e.target.closest('[data-clear]')){strokes=[];send({type:'ink',op:'c'});overlayPush({o:'c'});inkDraw()}}}
 function refreshPals(){[$('pal'),pip&&pip.pal].forEach(el=>el&&el.querySelectorAll('.sw').forEach(s=>s.classList.toggle('sel',s.dataset.c===penColor)))}
 bindPal($('pal'));
 function setRemoteShare(on){remoteShare=on;if(!on){drawMode=false;strokes=[]}updDraw();inkDraw()}
@@ -648,11 +698,25 @@ let inkQ=false;
 function inkDraw(){if(inkQ)return;inkQ=true;requestAnimationFrame(()=>{inkQ=false;
  const cv=$('ink');if(remoteShare)paint(cv,$('remote'),devicePixelRatio||1);else cv.getContext('2d').clearRect(0,0,cv.width,cv.height);
  if(pip&&pip.ink&&screenTrack)paint(pip.ink,pip.scr,pipWin.devicePixelRatio||1)})}
+/* ---------- пометки поверх рабочего стола (через «Расшифровку VALPOD» на Маке) ---------- */
+// Браузер не умеет рисовать поверх других программ, поэтому штрихи собеседника уходят
+// в программу на Маке: она показывает прозрачный слой поверх экрана, клики проходят сквозь него.
+async function overlayStart(surf){
+ overlayOn=false;if(surf!=='monitor'||!isHost)return;
+ if(!macOk)await macCheck();if(!macOk||macVer<3)return;
+ const st=screenTrack.getSettings(),q='w='+(st.width||0)+'&h='+(st.height||0)+'&label='+encodeURIComponent(screenTrack.label||'');
+ const r=await macCall('/overlay?on=1&'+q);overlayOn=!!(r&&r.overlay);
+ clearInterval(overlayPing);if(overlayOn)overlayPing=setInterval(()=>macCall('/overlay?on=1&'+q),10000);
+}
+function overlayStop(keep){clearInterval(overlayPing);overlayPing=null;inkQueue=[];if(overlayOn)macCall('/overlay?on=0',keep);overlayOn=false}
+function overlayPush(op){if(!overlayOn)return;inkQueue.push(op);if(!inkFlushT)inkFlushT=setTimeout(overlayFlush,40)}
+function overlayFlush(){inkFlushT=null;if(!inkQueue.length)return;const b=inkQueue.splice(0,inkQueue.length);macCall('/ink?d='+encodeURIComponent(JSON.stringify(b)))}
 function inkRemote(d){
  if(d.op==='c'){strokes=[]}
- else if(d.op==='s'){strokes.push({id:d.id,c:String(d.c).slice(0,9),pts:[d.p]});if(screenTrack&&!pipWin)toast('✏️ '+theirName+' рисует на твоём экране — открой мини-окно 🪟')}
+ else if(d.op==='s'){strokes.push({id:d.id,c:String(d.c).slice(0,9),pts:[d.p]});if(screenTrack&&!pipWin&&!overlayOn)toast('✏️ '+theirName+' рисует на твоём экране — открой мини-окно 🪟')}
  else if(d.op==='m'){const st=strokes.find(s=>s.id===d.id);st&&st.pts.push(d.p)}
  if(strokes.length>300)strokes.shift();
+ if(screenTrack&&overlayOn)overlayPush(d.op==='c'?{o:'c'}:d.op==='s'?{o:'s',i:d.id,c:String(d.c).slice(0,9),p:d.p}:{o:'m',i:d.id,p:d.p});
  inkDraw();
 }
 function attachInk(cv,vid,enabled){
@@ -703,12 +767,20 @@ function pipSync(){
  const sharing=!!screenTrack;
  pip.me.srcObject=stream;
  if(sharing){
-  pip.scr.srcObject=new MediaStream([screenTrack]);pip.scr.classList.remove('hidden');pip.them.classList.add('hidden');
-  pip.ink.classList.remove('hidden');pip.them2.classList.remove('hidden');pip.them2.srcObject=remoteStream;
-  pip.row.classList.remove('one');pip.pal.classList.remove('hidden');pip.lbl.textContent='Твой экран · пометки видны обоим';
+  // свою камеру не показываем. Пометки на рабочем столе — значит, в окне только собеседник
+  pip.me.classList.add('hidden');pip.row.classList.add('one');
+  if(overlayOn){
+   pip.scr.classList.add('hidden');pip.ink.classList.add('hidden');pip.them.classList.remove('hidden');pip.them.srcObject=remoteStream;
+   pip.them2.classList.add('hidden');pip.row.classList.add('hidden');pip.pal.classList.add('hidden');pip.lbl.textContent=theirName+' · пометки на твоём экране';
+  }else{
+   pip.scr.srcObject=new MediaStream([screenTrack]);pip.scr.classList.remove('hidden');pip.them.classList.add('hidden');
+   pip.ink.classList.remove('hidden');pip.row.classList.remove('hidden');pip.them2.classList.remove('hidden');pip.them2.srcObject=remoteStream;
+   pip.pal.classList.remove('hidden');pip.lbl.textContent='Твой экран · пометки '+theirName;
+  }
  }else{
   pip.scr.classList.add('hidden');pip.them.classList.remove('hidden');pip.them.srcObject=remoteStream;
   pip.ink.classList.add('hidden');pip.them2.classList.add('hidden');pip.row.classList.add('one');pip.pal.classList.add('hidden');
+  pip.row.classList.remove('hidden');pip.me.classList.remove('hidden');
   pip.lbl.textContent=theirName;
   // в режиме без демонстрации: собеседник крупно, ты ниже
  }
