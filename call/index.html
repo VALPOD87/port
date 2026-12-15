@@ -182,7 +182,16 @@ const $=id=>document.getElementById(id);
 const qs=new URLSearchParams(location.search);
 const room=qs.get('room');
 let isHost=!room;
-const ICE={iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'},{urls:'stun:global.stun.twilio.com:3478'}]};
+const STUN=[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'},{urls:'stun:global.stun.twilio.com:3478'}];
+// запасной ретранслятор (TURN, Metered): нужен, когда прямой путь между компьютерами не пробивается (мобильный интернет, общий IP у провайдера)
+const TURN_APP='',TURN_KEY='';
+let ICE={iceServers:STUN},turnOk=false;
+async function loadIce(){
+ if(!TURN_APP||!TURN_KEY)return;
+ try{const ctl=new AbortController();const t=setTimeout(()=>ctl.abort(),5000);
+  const r=await fetch('https://'+TURN_APP+'.metered.live/api/v1/turn/credentials?apiKey='+TURN_KEY,{cache:'no-store',signal:ctl.signal});clearTimeout(t);
+  const l=await r.json();if(Array.isArray(l)&&l.length){ICE={iceServers:[...STUN,...l]};turnOk=true}}catch(e){}
+}
 let peer,conn,mcall,stream,camTrack,screenTrack,rec,recOn=false,wantRec=true,micOn=true,camOn=true;
 let myName='',theirName='Собеседник',t0=null,tab='chat',callId=null,present=false,remoteStream=null;
 let remoteShare=false,drawMode=false,penColor='#22d3ee',strokes=[];
@@ -284,7 +293,10 @@ function chime(up){const a=ac();if(!a)return;const t=a.currentTime;
   o.connect(g).connect(a.destination);o.start(t+i*.12);o.stop(t+i*.12+.4)})}
 const baseTitle=document.title;let ttl=null;
 function flashTitle(m){clearInterval(ttl);if(!document.hidden)return;let k=0;ttl=setInterval(()=>{document.title=(k++%2)?baseTitle:m;if(!document.hidden){clearInterval(ttl);document.title=baseTitle}},900)}
-function joined(){clearTimeout(graceT);if(present)return;present=true;macStart();chime(true);toast('🔔 '+theirName+' в звонке');flashTitle('🔔 '+theirName+' зашёл(а)');status('На связи')}
+function joined(){clearTimeout(graceT);if(present)return;present=true;
+ if(!remoteStream){$('wait').querySelector('h2').textContent=theirName+' зашёл(а) — налаживаем видео…';
+  setTimeout(()=>{if(present&&!remoteStream&&!ending){status('Собеседник на связи, но видео не проходит — пробуем ещё раз');note('Чат есть, видео не пришло за 15 с');if(!isHost)reconnect()}},15000)}
+macStart();chime(true);toast('🔔 '+theirName+' в звонке');flashTitle('🔔 '+theirName+' зашёл(а)');status('На связи')}
 function left(){if(!present)return;present=false;macLeft();chime(false);toast('🔕 '+theirName+' вышел(а) из звонка',4000);flashTitle('🔕 '+theirName+' вышел(а)');
  status(theirName+' вышел(а) из звонка');$('wait').classList.remove('hidden');$('wait').querySelector('h2').textContent='Собеседник отключился';
  setRemoteShare(false)}
@@ -305,12 +317,14 @@ else if(/YaBrowser|OPR\/|Edg\//.test(UA)){$('ln').className='warn';$('ln').textC
 $('go').onclick=start;
 $('nm').onkeydown=e=>{if(e.key==='Enter')start()};
 
-function start(){
+async function start(){
+ if(start.busy)return;
  myName=$('nm').value.trim()||(isHost?'Валера':'Гость');
  try{localStorage.setItem('vp_name',myName)}catch(e){}
  if(!stream){toast('Сначала разреши камеру и микрофон');return}
  macCheck();
  ac();
+ start.busy=true;$('go').textContent='Подключаемся…';await loadIce();
  $('lobby').classList.add('hidden');$('call').classList.remove('hidden');
  $('local').srcObject=stream;
  const id=isHost?'valpod-'+Math.random().toString(36).slice(2,8)+Date.now().toString(36).slice(-3):undefined;
@@ -336,6 +350,8 @@ function start(){
  });
  peer.on('disconnected',()=>{try{peer.reconnect()}catch(e){}});
  if(isHost)setInterval(saveCall,20000);
+ if(!turnOk)note('Запасной сервер связи недоступен — только прямое соединение');
+ if(!isHost)setTimeout(()=>{if(!present&&!remoteStream&&!ending){status('Не получается достучаться до собеседника — попробуй другую сеть (Wi‑Fi ↔ мобильный интернет)');note('Нет соединения за 20 с')}},20000);
 }
 // хозяин может поправить имя собеседника (например, «Же» → «Женя»): нажми на имя в углу
 function alias(n){try{return localStorage.getItem('vp_alias_'+n)||n}catch(e){return n}}
@@ -379,7 +395,7 @@ function setupCall(c){
   if(s==='disconnected'){status('Связь подвисла — ждём…');note('Связь подвисла');
    setTimeout(()=>{if(c===mcall&&pc.iceConnectionState==='disconnected'){note('Связь не вернулась за 12 с');isHost?lost():reconnect()}},12000)}
   if(s==='failed'){note('Связь оборвалась');isHost?lost():reconnect()}
-  if(s==='connected'||s==='completed'){status('На связи');$('wait').classList.add('hidden')}
+  if(s==='connected'||s==='completed'){status('На связи');$('wait').classList.add('hidden');route(pc)}
  });
  if(screenTrack)tuneScreen();
 }
@@ -398,6 +414,12 @@ function reconnect(){
 }
 
 function status(s){$('st').textContent=s}
+// пишем в файл событий, как пошла связь: напрямую или через запасной сервер
+async function route(pc){try{const st=await pc.getStats();let pair,loc={};st.forEach(r=>{if(r.type==='transport'&&r.selectedCandidatePairId)pair=st.get(r.selectedCandidatePairId)});
+ if(!pair)st.forEach(r=>{if(r.type==='candidate-pair'&&r.nominated&&r.state==='succeeded')pair=r});
+ const lc=pair&&st.get(pair.localCandidateId),rc=pair&&st.get(pair.remoteCandidateId);
+ const relay=(lc&&lc.candidateType==='relay')||(rc&&rc.candidateType==='relay');
+ const t=relay?'Связь через запасной сервер':'Связь напрямую';if(route.last!==t){route.last=t;note(t)}}catch(e){}}
 
 /* ================= расшифровка на Mac ================= */
 // Программа «Расшифровка VALPOD» слушает 127.0.0.1:47811 и принимает команды только с этого сайта.
