@@ -59,6 +59,7 @@
   .card{cursor:pointer;opacity:0;transform:translateY(36px);transition:opacity .9s cubic-bezier(.16,1,.3,1),transform .9s cubic-bezier(.16,1,.3,1)}
   .card.vis{opacity:1;transform:none}
   .card.hero-card{grid-column:1/-1}
+  .card:last-child:nth-child(even){grid-column:1/-1}
   .media{position:relative;aspect-ratio:16/9;overflow:hidden;background:var(--card);border:1px solid var(--line);transition:border-color .35s}
   .card:hover .media{border-color:rgba(0,218,255,.5)}
   .media img,.media video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform .8s cubic-bezier(.16,1,.3,1),opacity .4s,filter .4s}
@@ -161,6 +162,10 @@ const WORKS = [
     title:'«Нам покер» — официальный тизер-трейлер',
     kind:'Трейлер', role:'Режиссёр монтажа', date:'сентябрь 2025',
     desc:'Криминальная комедия с Александрой Бортич, Wink и Кинопоиск. Смонтирован на хакатоне TRAILERMAKERS.' },
+  { id:'08_roman_hockey', ai:false,
+    title:'«Роман с Хоккеем» — заставка YouTube-канала',
+    kind:'3D-моушн', role:'Моушн-дизайнер', date:'2024',
+    desc:'3D-заставка для канала о хоккее. Концепт, 3D, моушн-дизайн, саунд-дизайн.' },
   { id:'03_povelitel_vetra', ai:false,
     title:'«Повелитель ветра» — неофициальный трейлер',
     kind:'Трейлер', role:'Режиссёр монтажа', date:'октябрь 2026',
